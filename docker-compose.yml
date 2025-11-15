@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./uploads:/app/uploads
+      - ./reports:/app/reports
+      - ./tor_correlation.db:/app/tor_correlation.db
+    environment:
+      - DATABASE_URL=sqlite:///./tor_correlation.db
+      - ML_SERVICE_URL=http://ml:5001
+      - UPLOAD_DIR=/app/uploads
+      - REPORTS_DIR=/app/reports
+      - ONIONOO_BASE_URL=https://onionoo.torproject.org
+      - CORS_ORIGINS=http://localhost:5174
+    depends_on:
+      - ml
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5174:5174"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    command: npm run dev -- --host --port 5174
+
+  ml:
+    build:
+      context: ./mock_ml_service
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./mock_ml_service:/app
+      - ./uploads:/app/uploads
+      - ./deepcoffeaP_model.pkl:/app/models/deepcoffea_model.pkl:ro
+    environment:
+      - MODEL_PATH=/app/models/deepcoffea_model.pkl
+    command: python app.py
